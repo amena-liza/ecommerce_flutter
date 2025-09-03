@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/models/product.dart';
 import '../../cart/providers/cart_provider.dart';
 
-/// Card widget displaying product info with add/increment/decrement controls.
 class ProductCard extends ConsumerWidget {
   const ProductCard({super.key, required this.product});
 
@@ -13,9 +12,11 @@ class ProductCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final cart = ref.watch(cartProvider);
-    final qty = cart.items.firstWhere((e) => e.product.id == product.id, orElse: () =>
-        // Sentinel item with quantity 0 when not found
-        (null as dynamic))?.quantity ?? 0;
+    // Be defensive against any unexpected nulls inside the cart list
+    // (e.g., from old persisted data). Filter them out before searching.
+    final safeItems = cart.items.whereType<CartItem>().toList();
+    final index = safeItems.indexWhere((e) => e.product.id == product.id);
+    final qty = index == -1 ? 0 : safeItems[index].quantity;
 
     return Card(
       child: Column(
@@ -33,7 +34,7 @@ class ProductCard extends ConsumerWidget {
               children: [
                 Text(product.title, maxLines: 1, overflow: TextOverflow.ellipsis),
                 const SizedBox(height: 4),
-                Text(' 24${product.price}', style: Theme.of(context).textTheme.labelLarge),
+                Text('\$${product.price}', style: Theme.of(context).textTheme.labelLarge),
                 const SizedBox(height: 8),
                 if (qty == 0)
                   FilledButton(
